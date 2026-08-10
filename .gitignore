@@ -1,0 +1,9 @@
+# 実際の設定ファイル（topic/tokenなどの秘密情報）は絶対にコミットしない
+config.json
+*.secret*
+.env
+settings.ini
+
+__pycache__/
+*.pyc
+.pytest_cache/

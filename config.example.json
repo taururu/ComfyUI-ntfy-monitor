@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "server": "https://ntfy.sh",
+  "topic": "REDACTED_NTFY_TOPIC",
+  "token": "",
+  "priority": "high",
+  "notify_success": true,
+  "notify_error": true,
+  "notify_interrupted": true,
+  "include_prompt_id": true,
+  "timeout_seconds": 10,
+  "allow_http": false
+}

@@ -1,0 +1,3 @@
+# 追加の依存関係はありません。
+# HTTP送信・JSON処理・RFC 2047ヘッダーエンコードはすべてPython標準ライブラリ
+# （urllib, json, email.header）だけで実装しています。

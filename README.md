@@ -1,0 +1,97 @@
+# ComfyUI-ntfy-monitor
+
+ComfyUIで実行したすべてのプロンプトについて、ワークフローへ通知ノードを追加せずに、
+次の終了状態を [ntfy](https://ntfy.sh/) へ自動通知するサーバー側の拡張です。
+
+- ✅ 正常完了
+- ❌ 実行エラー
+- ⚠️ 手動中断（Interrupt）
+
+通知処理はComfyUIのPythonプロセス側で動作するため、**ブラウザを閉じていても通知が届きます**。
+
+## 特徴
+
+- ワークフロー側の変更は不要（通知ノードを置く必要がない）
+- GUIノードは提供しません（`NODE_CLASS_MAPPINGS = {}`）
+- ComfyUI本体のファイルは一切書き換えません。`PromptServer.send_sync` を安全にラップして監視します
+- 通知送信は非同期キュー＋バックグラウンドスレッドで行うため、生成処理をブロックしません
+- 追加のPythonパッケージは不要です（標準ライブラリのみ）
+- 設定ファイル（topic/tokenなど秘密情報）はこのリポジトリに含まれません
+
+## インストール（手動導入）
+
+```bash
+cd <ComfyUIのフォルダ>/custom_nodes
+git clone https://github.com/taururu/ComfyUI-ntfy-monitor.git
+```
+
+`config.example.json` を参考に、以下のパスへ設定ファイルを作成してください。
+
+```text
+<ComfyUIのフォルダ>/user/.secrets/ntfy-monitor.json
+```
+
+作成後、**ComfyUIを完全に再起動**してください。
+
+- ComfyUI ManagerのRestartでPythonプロセス自体が再起動される環境であれば、それで反映されます。
+- 反映されない場合は、ComfyUIのプロセスを一度停止してから起動し直してください（RunPodなど）。
+
+設定は起動時に一度だけ読み込みます。設定変更後は再度ComfyUIの再起動が必要です。
+
+## 設定ファイル
+
+デフォルトの読込先は `<ComfyUIのuser directory>/.secrets/ntfy-monitor.json` です。
+環境変数 `COMFYUI_NTFY_CONFIG` に絶対パスを指定すると、そちらを優先して読み込みます。
+
+```json
+{
+  "enabled": true,
+  "server": "https://ntfy.sh",
+  "topic": "REDACTED_NTFY_TOPIC",
+  "token": "",
+  "priority": "high",
+  "notify_success": true,
+  "notify_error": true,
+  "notify_interrupted": true,
+  "include_prompt_id": true,
+  "timeout_seconds": 10,
+  "allow_http": false
+}
+```
+
+| キー | 説明 |
+|---|---|
+| `enabled` | `false`なら通知監視自体を無効化する |
+| `server` | ntfyサーバーのURL。標準ではHTTPSのみ許可 |
+| `topic` | 通知先のtopic。推測困難な長いランダム文字列を推奨 |
+| `token` | 認証付きntfyを使う場合のみ設定（`Authorization: Bearer ...`） |
+| `priority` | ntfyの通知優先度（`min`/`low`/`default`/`high`/`max`など） |
+| `notify_success` / `notify_error` / `notify_interrupted` | イベントごとに通知するかどうか |
+| `include_prompt_id` | 通知本文にPrompt IDの先頭8文字を含めるかどうか |
+| `timeout_seconds` | HTTP送信のタイムアウト秒数（1〜60の範囲に丸められます） |
+| `allow_http` | `true`の場合のみHTTP（非HTTPS）の`server`を許可する |
+
+設定ファイルが存在しない・JSONが壊れている・`enabled=false`・`topic`が空、のいずれかの場合は
+通知監視を無効化し、ComfyUIは通常どおり起動します。
+
+## RunPod運用での導入
+
+このリポジトリはRunPod初期セットアップ用ノートブック（`MODEL_DL_runpod_L40S_v3x.ipynb`）から
+`settings.ini` の `[custom_nodes]` 経由でcloneされ、`[ntfy]` セクションの内容から
+`user/.secrets/ntfy-monitor.json` が自動生成される運用を想定しています。
+`settings.ini` 自体やPodローカルの設定ファイルはこのリポジトリには含まれません。
+
+## セキュリティについて
+
+- `topic` / `token` / 完全な通知URL / HTTP認証ヘッダー / ntfyのレスポンス本文は、ログや例外メッセージへ出力しません。
+- 通知本文にはワークフロー内容・プロンプト・入力画像名・出力画像・画像メタデータを含めません。
+- エラー通知に含める例外メッセージは一行化のうえ最大300文字程度に切り詰めます（トレースバック全文は送りません）。
+
+## 依存関係について
+
+Python標準ライブラリ（`urllib`, `json`, `email.header` など）のみで実装しており、
+`requirements.txt` に追加パッケージはありません。
+
+## ライセンス
+
+MIT License
