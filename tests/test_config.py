@@ -25,6 +25,7 @@ VALID_DATA = {
     "include_prompt_id": True,
     "timeout_seconds": 10,
     "allow_http": False,
+    "instance_label": "RunPod",
 }
 
 
@@ -103,6 +104,20 @@ class ConfigTestCase(unittest.TestCase):
         cfg = config.load_config()
         self.assertFalse(cfg.notify_success)
         self.assertTrue(cfg.notify_error)
+
+    def test_instance_label_defaults_to_empty_string(self):
+        data = dict(VALID_DATA)
+        data.pop("instance_label")
+        self._write(data)
+        cfg = config.load_config()
+        self.assertEqual(cfg.instance_label, "")
+
+    def test_instance_label_is_trimmed_and_length_limited(self):
+        data = dict(VALID_DATA, instance_label="  " + ("x" * 100) + "  ")
+        self._write(data)
+        cfg = config.load_config()
+        self.assertEqual(len(cfg.instance_label), 50)
+        self.assertEqual(cfg.instance_label, "x" * 50)
 
 
 if __name__ == "__main__":

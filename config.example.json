@@ -9,5 +9,6 @@
   "notify_interrupted": true,
   "include_prompt_id": true,
   "timeout_seconds": 10,
-  "allow_http": false
+  "allow_http": false,
+  "instance_label": "RunPod"
 }

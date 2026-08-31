@@ -55,7 +55,8 @@ git clone https://github.com/taururu/ComfyUI-ntfy-monitor.git
   "notify_interrupted": true,
   "include_prompt_id": true,
   "timeout_seconds": 10,
-  "allow_http": false
+  "allow_http": false,
+  "instance_label": "RunPod"
 }
 ```
 
@@ -70,9 +71,17 @@ git clone https://github.com/taururu/ComfyUI-ntfy-monitor.git
 | `include_prompt_id` | 通知本文にPrompt IDの先頭8文字を含めるかどうか |
 | `timeout_seconds` | HTTP送信のタイムアウト秒数（1〜60の範囲に丸められます） |
 | `allow_http` | `true`の場合のみHTTP（非HTTPS）の`server`を許可する |
+| `instance_label` | 通知タイトルの先頭に `[ラベル]` として付与する任意の名前（例: `RunPod`、`自宅PC`）。空なら付与しない。複数のComfyUIを同じtopicへ通知させる場合に、どちらからの通知か見分けるために使う |
 
 設定ファイルが存在しない・JSONが壊れている・`enabled=false`・`topic`が空、のいずれかの場合は
 通知監視を無効化し、ComfyUIは通常どおり起動します。
+
+### 複数のComfyUI（例: RunPod + ローカル）を同じtopicで使う場合
+
+同じntfy topicを複数のComfyUIインスタンスで共有すると、どちらからの通知か分からなくなります。
+それぞれの`ntfy-monitor.json`（またはRunPodの`settings.ini`）で`instance_label`に
+`RunPod`・`自宅PC`のような別の名前を設定すると、通知タイトルの先頭に `[RunPod] ComfyUI 生成完了`
+のように付与され、見分けられるようになります。
 
 ## RunPod運用での導入
 

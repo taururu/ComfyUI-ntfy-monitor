@@ -24,6 +24,7 @@ def _cfg(**overrides):
         include_prompt_id=True,
         timeout_seconds=10,
         allow_http=False,
+        instance_label="",
     )
     base.update(overrides)
     return config.NtfyConfig(**base)
@@ -104,6 +105,18 @@ class ObserveEventTestCase(unittest.TestCase):
         monitor._observe_event(cfg, "execution_success", {"prompt_id": "hide-me"})
         job = monitor._send_queue.get_nowait()
         self.assertNotIn("hide-me", job["body"])
+
+    def test_instance_label_is_prefixed_to_title(self):
+        cfg = _cfg(instance_label="RunPod")
+        monitor._observe_event(cfg, "execution_success", {"prompt_id": "label-1"})
+        job = monitor._send_queue.get_nowait()
+        self.assertEqual(job["title"], "[RunPod] ComfyUI 生成完了")
+
+    def test_empty_instance_label_leaves_title_unchanged(self):
+        cfg = _cfg(instance_label="")
+        monitor._observe_event(cfg, "execution_success", {"prompt_id": "label-2"})
+        job = monitor._send_queue.get_nowait()
+        self.assertEqual(job["title"], "ComfyUI 生成完了")
 
 
 class InstallHookTestCase(unittest.TestCase):

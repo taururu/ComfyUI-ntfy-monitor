@@ -216,11 +216,14 @@ def _build_job(cfg, event, data, prompt_id, duration_seconds):
     if cfg.include_prompt_id:
         lines.append(f"Prompt ID: {str(prompt_id)[:8]}")
 
-    body = "\n".join(lines) if lines else _TITLES[event]
+    base_title = _TITLES[event]
+    body = "\n".join(lines) if lines else base_title
+
+    title = f"[{cfg.instance_label}] {base_title}" if cfg.instance_label else base_title
 
     return {
         "cfg": cfg,
-        "title": _TITLES[event],
+        "title": title,
         "body": body,
         "tags": _TAGS[event],
     }

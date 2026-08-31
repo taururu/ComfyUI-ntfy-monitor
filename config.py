@@ -19,6 +19,7 @@ DEFAULT_CONFIG_SUBPATH = (".secrets", "ntfy-monitor.json")
 _MIN_TIMEOUT_SECONDS = 1
 _MAX_TIMEOUT_SECONDS = 60
 _DEFAULT_TIMEOUT_SECONDS = 10
+_MAX_LABEL_LENGTH = 50
 
 _warned_reasons = set()
 
@@ -43,6 +44,7 @@ class NtfyConfig:
     include_prompt_id: bool
     timeout_seconds: int
     allow_http: bool
+    instance_label: str
 
 
 def _resolve_user_directory() -> Path:
@@ -139,4 +141,5 @@ def load_config():
         include_prompt_id=_coerce_bool(data.get("include_prompt_id", True), True),
         timeout_seconds=_coerce_timeout(data.get("timeout_seconds", _DEFAULT_TIMEOUT_SECONDS)),
         allow_http=allow_http,
+        instance_label=str(data.get("instance_label", "") or "").strip()[:_MAX_LABEL_LENGTH],
     )
