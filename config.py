@@ -65,6 +65,14 @@ def resolve_config_path() -> Path:
     return _resolve_user_directory().joinpath(*DEFAULT_CONFIG_SUBPATH)
 
 
+def config_file_exists() -> bool:
+    """設定ファイルが存在するか。enabled=falseでも、後からオンにできるよう監視を組み込む判断に使う。"""
+    try:
+        return resolve_config_path().is_file()
+    except OSError:
+        return False
+
+
 def _coerce_bool(value, default: bool) -> bool:
     if isinstance(value, bool):
         return value

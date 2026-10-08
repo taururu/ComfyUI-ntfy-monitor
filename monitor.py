@@ -69,8 +69,9 @@ def _warn_install_failure(exc: Exception) -> None:
 
 
 def _install() -> None:
-    cfg = config_module.load_config()
-    if cfg is None:
+    # enabled=falseで起動しても、設定ファイルがあれば監視を組み込む。
+    # オンオフは通知のたびに設定ファイルを読み直して判断する（再起動不要）。
+    if config_module.load_config() is None and not config_module.config_file_exists():
         return
 
     from server import PromptServer  # ComfyUI本体
@@ -86,7 +87,7 @@ def _install() -> None:
 
     def wrapped_send_sync(event, data, sid=None, _original=original_send_sync):
         try:
-            _observe_event(cfg, event, data)
+            _handle_event(event, data)
         except Exception:
             logger.exception("[ntfy-monitor] イベント処理中に例外が発生しました")
         return _original(event, data, sid)
@@ -118,6 +119,39 @@ def _worker_loop() -> None:
 
 
 # ---- イベント観測 ----------------------------------------------------------
+
+_last_enabled = None
+
+
+def _handle_event(event, data) -> None:
+    """関係するイベントだけ、設定ファイルを読み直してから処理する。
+
+    progressなど頻繁に飛ぶイベントでは、ファイルを読まない。
+    """
+    if event != "execution_start" and event not in _TERMINAL_EVENTS:
+        return
+
+    cfg = config_module.load_config()
+    _log_enabled_change(cfg is not None)
+
+    if cfg is None:
+        # オフ中でも開始時刻は控え、途中でオンになっても所要時間を出せるようにする。
+        if event == "execution_start" and isinstance(data, dict) and data.get("prompt_id") is not None:
+            _record_start(data["prompt_id"])
+        return
+
+    _observe_event(cfg, event, data)
+
+
+def _log_enabled_change(enabled: bool) -> None:
+    global _last_enabled
+    if _last_enabled is enabled:
+        return
+    previous = _last_enabled
+    _last_enabled = enabled
+    if previous is None and not enabled:
+        return  # 起動直後からオフの場合は、既存の警告だけで十分
+    logger.info("[ntfy-monitor] 通知を%sにしました", "オン" if enabled else "オフ")
 
 def _observe_event(cfg, event, data) -> None:
     if not isinstance(data, dict):

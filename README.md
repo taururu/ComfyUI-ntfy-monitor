@@ -36,7 +36,10 @@ git clone https://github.com/taururu/ComfyUI-ntfy-monitor.git
 - ComfyUI ManagerのRestartでPythonプロセス自体が再起動される環境であれば、それで反映されます。
 - 反映されない場合は、ComfyUIのプロセスを一度停止してから起動し直してください（RunPodなど）。
 
-設定は起動時に一度だけ読み込みます。設定変更後は再度ComfyUIの再起動が必要です。
+通知のオンオフ（`enabled`）は、通知のたびに設定ファイルを読み直して判断します。
+**`enabled` を書き換えて保存するだけで、再起動なしですぐ反映されます**
+（詳しくは「通知を一時的にオフにする」を参照）。それ以外の設定（`server`・`topic`など）を
+変更した場合は、ComfyUIの再起動が必要です。
 
 ## 設定ファイル
 
@@ -75,6 +78,22 @@ git clone https://github.com/taururu/ComfyUI-ntfy-monitor.git
 
 設定ファイルが存在しない・JSONが壊れている・`enabled=false`・`topic`が空、のいずれかの場合は
 通知監視を無効化し、ComfyUIは通常どおり起動します。
+
+### 通知を一時的にオフにする（ComfyUIごとにオンオフ）
+
+通知のオンオフは、ComfyUIごとの設定ファイルで切り替えます。
+たとえば「ローカルの静止画生成は通知しない、RunPodの動画生成は通知する」場合は、
+ローカル側の `ntfy-monitor.json` だけ `"enabled": false` にします。
+
+```json
+{ "enabled": false, ... }
+```
+
+- 保存した直後の次の生成から反映されます（ComfyUIの再起動は不要）。
+- `"enabled": true` に戻して保存すると、また通知されます。
+- RunPod側の設定ファイルは変更しないので、そちらは通知されたままです。
+- オンオフが切り替わると、ComfyUIのログに `通知をオフにしました` / `通知をオンにしました` と出ます。
+- 設定ファイルそのものが無い場合は、従来どおり通知監視を組み込みません。
 
 ### 複数のComfyUI（例: RunPod + ローカル）を同じtopicで使う場合
 

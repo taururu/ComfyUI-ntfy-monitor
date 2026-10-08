@@ -190,6 +190,42 @@ class InstallHookTestCase(unittest.TestCase):
 
         self.assertEqual(result, "still-works")
 
+    def test_toggle_takes_effect_without_restart(self):
+        class FakeInstance:
+            def send_sync(self, event, data, sid=None):
+                return None
+
+        instance = FakeInstance()
+        fake_module = self._fake_server_module(instance)
+        loaded = [_cfg()]
+
+        with mock.patch.dict(sys.modules, {"server": fake_module}), \
+                mock.patch.object(config, "load_config", side_effect=lambda: loaded[0]):
+            monitor._install()
+
+            loaded[0] = None  # enabled=false に書き換えた状態
+            instance.send_sync("execution_success", {"prompt_id": "off-1"}, None)
+            self.assertEqual(monitor._send_queue.qsize(), 0)
+
+            loaded[0] = _cfg()  # enabled=true に戻した状態
+            instance.send_sync("execution_success", {"prompt_id": "on-1"}, None)
+            self.assertEqual(monitor._send_queue.qsize(), 1)
+
+    def test_hook_installed_when_disabled_but_config_file_exists(self):
+        class FakeInstance:
+            def send_sync(self, event, data, sid=None):
+                return None
+
+        instance = FakeInstance()
+        fake_module = self._fake_server_module(instance)
+
+        with mock.patch.dict(sys.modules, {"server": fake_module}), \
+                mock.patch.object(config, "load_config", return_value=None), \
+                mock.patch.object(config, "config_file_exists", return_value=True):
+            monitor._install()
+
+        self.assertTrue(getattr(instance.send_sync, monitor._WRAPPED_MARKER, False))
+
     def test_install_is_noop_when_config_disabled(self):
         class FakeInstance:
             def send_sync(self, event, data, sid=None):
