@@ -119,6 +119,46 @@ class ObserveEventTestCase(unittest.TestCase):
         self.assertEqual(job["title"], "ComfyUI 生成完了")
 
 
+class FilterTestCase(unittest.TestCase):
+    def setUp(self):
+        monitor._start_times.clear()
+        monitor._notified.clear()
+        monitor._overrides.clear()
+        _drain(monitor._send_queue)
+
+    def _run(self, event, seconds, title=None, node_type="Note"):
+        cfg = _cfg(min_duration_seconds=60)
+        nodes = [] if title is None else [{"type": node_type, "title": title}]
+        item = (0, "p1", {}, {"extra_pnginfo": {"workflow": {"nodes": nodes}}}, [])
+        server = types.ModuleType("server")
+        server.PromptServer = types.SimpleNamespace(instance=types.SimpleNamespace(
+            prompt_queue=types.SimpleNamespace(currently_running={0: item})))
+        with mock.patch.dict(sys.modules, {"server": server}), \
+                mock.patch.object(config, "load_config", return_value=cfg), \
+                mock.patch.object(monitor.time, "monotonic", side_effect=[0.0, seconds]):
+            monitor._handle_event("execution_start", {"prompt_id": "p1"})
+            monitor._handle_event(event, {"prompt_id": "p1"})
+        return monitor._send_queue.qsize()
+
+    def test_short_success_is_skipped(self):
+        self.assertEqual(self._run("execution_success", 59.0), 0)
+
+    def test_long_success_is_notified(self):
+        self.assertEqual(self._run("execution_success", 60.0), 1)
+
+    def test_short_error_is_notified(self):
+        self.assertEqual(self._run("execution_error", 1.0), 1)
+
+    def test_note_on_overrides_duration(self):
+        self.assertEqual(self._run("execution_success", 1.0, "ntfy:on"), 1)
+
+    def test_note_off_suppresses_error(self):
+        self.assertEqual(self._run("execution_error", 100.0, "ntfy:off", "MarkdownNote"), 0)
+
+    def test_title_on_other_node_type_is_ignored(self):
+        self.assertEqual(self._run("execution_success", 1.0, "ntfy:on", "KSampler"), 0)
+
+
 class InstallHookTestCase(unittest.TestCase):
     def setUp(self):
         monitor._start_times.clear()

@@ -34,6 +34,9 @@ _TAGS = {
     "execution_interrupted": "warning",
 }
 
+_NOTE_NODE_TYPES = ("Note", "MarkdownNote")
+_MARKERS = {"ntfy:on": True, "ntfy:off": False}
+
 _MAX_TRACKED_PROMPTS = 1000
 _MAX_DEDUP_ENTRIES = 1000
 _MAX_TEXT_LENGTH = 300
@@ -41,6 +44,7 @@ _MAX_TEXT_LENGTH = 300
 _state_lock = threading.Lock()
 _start_times = collections.OrderedDict()  # prompt_id -> time.monotonic()
 _notified = collections.OrderedDict()  # (prompt_id, event) -> True
+_overrides = collections.OrderedDict()  # prompt_id -> True(ntfy:on) / False(ntfy:off)
 
 _send_queue = queue.Queue()
 _worker_lock = threading.Lock()
@@ -131,6 +135,9 @@ def _handle_event(event, data) -> None:
     if event != "execution_start" and event not in _TERMINAL_EVENTS:
         return
 
+    if event == "execution_start" and isinstance(data, dict) and data.get("prompt_id") is not None:
+        _record_override(data["prompt_id"])
+
     cfg = config_module.load_config()
     _log_enabled_change(cfg is not None)
 
@@ -172,6 +179,10 @@ def _observe_event(cfg, event, data) -> None:
         return  # 同一prompt_id・同一終了種別は一度だけ
 
     duration_seconds = _pop_start(prompt_id)
+    override = _pop_override(prompt_id)
+    if not _passes_filter(cfg, event, duration_seconds, override):
+        return
+
     job = _build_job(cfg, event, data, prompt_id, duration_seconds)
     _send_queue.put_nowait(job)
 
@@ -182,6 +193,66 @@ def _should_notify(cfg, event) -> bool:
         "execution_error": cfg.notify_error,
         "execution_interrupted": cfg.notify_interrupted,
     }.get(event, False)
+
+
+def _passes_filter(cfg, event, duration_seconds, override) -> bool:
+    """メモノードの指定を最優先し、指定がなければ所要時間で判定する。
+
+    エラーは短時間でも通知する。所要時間が分からない場合も、取りこぼさないよう通知する。
+    """
+    if override is not None:
+        return override
+    if event == "execution_error" or duration_seconds is None:
+        return True
+    return duration_seconds >= cfg.min_duration_seconds
+
+
+def _find_override(workflow):
+    """ワークフロー直下のメモノードのタイトルから指定を読む。両方あればoffを優先する。"""
+    found = None
+    for node in workflow.get("nodes") or []:
+        if not isinstance(node, dict) or node.get("type") not in _NOTE_NODE_TYPES:
+            continue
+        marker = _MARKERS.get(str(node.get("title", "")).strip().lower())
+        if marker is False:
+            return False
+        if marker is True:
+            found = True
+    return found
+
+
+def _running_workflow(prompt_id):
+    """実行中キューから、このprompt_idのワークフロー情報を取り出す。無ければNone。"""
+    from server import PromptServer  # ComfyUI本体
+
+    prompt_queue = PromptServer.instance.prompt_queue
+    # 要素の並び: (number, prompt_id, prompt, extra_data, ...)
+    for item in list(prompt_queue.currently_running.values()):
+        if item[1] == prompt_id:
+            return item[3]["extra_pnginfo"]["workflow"]
+    return None
+
+
+def _record_override(prompt_id) -> None:
+    try:
+        workflow = _running_workflow(prompt_id)
+        override = None if workflow is None else _find_override(workflow)
+    except Exception as exc:
+        # 画面を使わない実行などではワークフロー情報が無い。指定なしとして扱う。
+        logger.debug("[ntfy-monitor] メモの指定を読み取れませんでした（%s）", type(exc).__name__)
+        return
+    if override is None:
+        return
+    with _state_lock:
+        _overrides[prompt_id] = override
+        _overrides.move_to_end(prompt_id)
+        while len(_overrides) > _MAX_TRACKED_PROMPTS:
+            _overrides.popitem(last=False)
+
+
+def _pop_override(prompt_id):
+    with _state_lock:
+        return _overrides.pop(prompt_id, None)
 
 
 def _record_start(prompt_id) -> None:

@@ -10,5 +10,6 @@
   "include_prompt_id": true,
   "timeout_seconds": 10,
   "allow_http": false,
-  "instance_label": "RunPod"
+  "instance_label": "RunPod",
+  "min_duration_seconds": 0
 }

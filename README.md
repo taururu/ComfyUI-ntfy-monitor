@@ -59,7 +59,8 @@ git clone https://github.com/taururu/ComfyUI-ntfy-monitor.git
   "include_prompt_id": true,
   "timeout_seconds": 10,
   "allow_http": false,
-  "instance_label": "RunPod"
+  "instance_label": "RunPod",
+  "min_duration_seconds": 0
 }
 ```
 
@@ -75,6 +76,7 @@ git clone https://github.com/taururu/ComfyUI-ntfy-monitor.git
 | `timeout_seconds` | HTTP送信のタイムアウト秒数（1〜60の範囲に丸められます） |
 | `allow_http` | `true`の場合のみHTTP（非HTTPS）の`server`を許可する |
 | `instance_label` | 通知タイトルの先頭に `[ラベル]` として付与する任意の名前（例: `RunPod`、`自宅PC`）。空なら付与しない。複数のComfyUIを同じtopicへ通知させる場合に、どちらからの通知か見分けるために使う |
+| `min_duration_seconds` | この秒数以上かかった生成だけ通知する。`0`（既定）はすべて通知。エラーは秒数に関係なく通知する。保存すれば再起動なしで反映される |
 
 設定ファイルが存在しない・JSONが壊れている・`enabled=false`・`topic`が空、のいずれかの場合は
 通知監視を無効化し、ComfyUIは通常どおり起動します。
@@ -94,6 +96,21 @@ git clone https://github.com/taururu/ComfyUI-ntfy-monitor.git
 - RunPod側の設定ファイルは変更しないので、そちらは通知されたままです。
 - オンオフが切り替わると、ComfyUIのログに `通知をオフにしました` / `通知をオンにしました` と出ます。
 - 設定ファイルそのものが無い場合は、従来どおり通知監視を組み込みません。
+
+### ワークフローごとに通知の有無を決める
+
+ComfyUI標準のメモ（`Note` または `Markdown Note`）ノードを置き、**タイトル**を次のどちらかにします。
+線をつなぐ必要はなく、指定はワークフローと一緒に保存されます。
+
+| メモのタイトル | 動き |
+|---|---|
+| `ntfy:on` | `min_duration_seconds`より短くても通知する |
+| `ntfy:off` | エラーも含めて通知しない |
+| 指定なし | `min_duration_seconds`のルールに従う |
+
+- 両方ある場合は`ntfy:off`を優先します。
+- 設定ファイルの`enabled`や`notify_*`が`false`の場合は、`ntfy:on`でも通知しません。
+- サブグラフの中に置いたメモと、ワークフロー情報を送らないAPI実行は対象外です。
 
 ### 複数のComfyUI（例: RunPod + ローカル）を同じtopicで使う場合
 

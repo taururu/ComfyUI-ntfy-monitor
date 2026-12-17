@@ -45,6 +45,7 @@ class NtfyConfig:
     timeout_seconds: int
     allow_http: bool
     instance_label: str
+    min_duration_seconds: int = 0
 
 
 def _resolve_user_directory() -> Path:
@@ -91,6 +92,13 @@ def _coerce_timeout(value) -> int:
     except (TypeError, ValueError):
         seconds = _DEFAULT_TIMEOUT_SECONDS
     return max(_MIN_TIMEOUT_SECONDS, min(_MAX_TIMEOUT_SECONDS, seconds))
+
+
+def _coerce_min_duration(value) -> int:
+    try:
+        return max(0, int(value))
+    except (TypeError, ValueError, OverflowError):
+        return 0
 
 
 def load_config():
@@ -150,4 +158,5 @@ def load_config():
         timeout_seconds=_coerce_timeout(data.get("timeout_seconds", _DEFAULT_TIMEOUT_SECONDS)),
         allow_http=allow_http,
         instance_label=str(data.get("instance_label", "") or "").strip()[:_MAX_LABEL_LENGTH],
+        min_duration_seconds=_coerce_min_duration(data.get("min_duration_seconds", 0)),
     )
