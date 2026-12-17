@@ -25,11 +25,13 @@ cd <ComfyUIのフォルダ>/custom_nodes
 git clone https://github.com/taururu/ComfyUI-ntfy-monitor.git
 ```
 
-`config.example.json` を参考に、以下のパスへ設定ファイルを作成してください。
+`config.example.json` を参考に、拡張のフォルダ直下へ設定ファイルを作成してください。
 
 ```text
-<ComfyUIのフォルダ>/user/.secrets/ntfy-monitor.json
+<ComfyUIのフォルダ>/custom_nodes/ComfyUI-ntfy-monitor/ntfy-monitor.json
 ```
+
+このファイルは`.gitignore`で除外しています。拡張のフォルダを削除すると一緒に消えるので注意してください。
 
 作成後、**ComfyUIを完全に再起動**してください。
 
@@ -43,8 +45,11 @@ git clone https://github.com/taururu/ComfyUI-ntfy-monitor.git
 
 ## 設定ファイル
 
-デフォルトの読込先は `<ComfyUIのuser directory>/.secrets/ntfy-monitor.json` です。
-環境変数 `COMFYUI_NTFY_CONFIG` に絶対パスを指定すると、そちらを優先して読み込みます。
+次の順で読込先を決めます。
+
+1. 環境変数 `COMFYUI_NTFY_CONFIG` で指定した絶対パス
+2. 拡張のフォルダ直下の `ntfy-monitor.json`
+3. `<ComfyUIのuser directory>/.secrets/ntfy-monitor.json`（RunPodのノートブックが生成する場所）
 
 ```json
 {

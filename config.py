@@ -14,7 +14,9 @@ from pathlib import Path
 logger = logging.getLogger("ComfyUI-ntfy-monitor")
 
 ENV_CONFIG_PATH = "COMFYUI_NTFY_CONFIG"
-DEFAULT_CONFIG_SUBPATH = (".secrets", "ntfy-monitor.json")
+CONFIG_FILENAME = "ntfy-monitor.json"
+DEFAULT_CONFIG_SUBPATH = (".secrets", CONFIG_FILENAME)
+_NODE_DIR = Path(__file__).resolve().parent
 
 _MIN_TIMEOUT_SECONDS = 1
 _MAX_TIMEOUT_SECONDS = 60
@@ -63,6 +65,10 @@ def resolve_config_path() -> Path:
     env_path = os.environ.get(ENV_CONFIG_PATH, "").strip()
     if env_path:
         return Path(env_path).expanduser()
+    local_path = _NODE_DIR / CONFIG_FILENAME
+    if local_path.is_file():
+        return local_path
+    # 直下に無ければ従来の場所を読む（RunPodのノートブックはこちらに生成する）
     return _resolve_user_directory().joinpath(*DEFAULT_CONFIG_SUBPATH)
 
 

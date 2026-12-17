@@ -7,3 +7,4 @@ settings.ini
 __pycache__/
 *.pyc
 .pytest_cache/
+ntfy-monitor.json

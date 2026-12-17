@@ -120,5 +120,21 @@ class ConfigTestCase(unittest.TestCase):
         self.assertEqual(cfg.instance_label, "x" * 50)
 
 
+class ConfigLocationTestCase(unittest.TestCase):
+    def test_node_directory_file_takes_priority_over_user_directory(self):
+        import tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(config, "_NODE_DIR", Path(tmp)), \
+                mock.patch.dict("os.environ", {config.ENV_CONFIG_PATH: ""}):
+            fallback = config.resolve_config_path()
+            self.assertEqual(fallback.parent.name, ".secrets")
+
+            local = Path(tmp) / config.CONFIG_FILENAME
+            local.write_text("{}", encoding="utf-8")
+            self.assertEqual(config.resolve_config_path(), local)
+
+
 if __name__ == "__main__":
     unittest.main()
